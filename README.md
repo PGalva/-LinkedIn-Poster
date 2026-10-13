@@ -11,6 +11,7 @@ An assistant that helps you stay visible on LinkedIn while job hunting:
 Why: see [ADR-0001](docs/adr/0001-ruby-core-with-ports-and-adapters.md).
 
 Project status and next steps: [ROADMAP](docs/ROADMAP.md). What changed in each step, file by file: [CHANGELOG](docs/CHANGELOG.md).
+Study guide (Portuguese) — every architecture and LLM concept used here, mapped to the code: [CONCEPTS.pt-BR](docs/CONCEPTS.pt-BR.md).
 
 ## Architecture
 

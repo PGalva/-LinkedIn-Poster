@@ -3,6 +3,17 @@
 Where the code changed, and why — one section per step, newest first.
 Paths are relative to the repository root. See [ROADMAP](ROADMAP.md) for what comes next.
 
+## 0.7.1 — API refuses to start after an abrupt stop
+
+**Why:** after Docker Desktop was closed with the API running, `docker compose up` failed with
+"A server is already running (pid: 1, file: /tmp/server.pid)". A stopped container keeps its own
+`/tmp`, so the old pid file was still there — and Puma is pid 1 again, so Rails thought it was running.
+
+| Area | File | Change |
+| --- | --- | --- |
+| Docker | `compose.yaml` | `command:` deletes `/tmp/server.pid` before starting Rails (`exec` keeps Puma as pid 1) |
+| Docker | `Dockerfile` | Comment corrected |
+
 ## 0.7.0 — Phase 4c: who wrote the post (audience targeting)
 
 **Why:** the north star is to be seen by people who can hire you. Until now the ranking only

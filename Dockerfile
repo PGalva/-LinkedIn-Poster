@@ -23,5 +23,6 @@ EXPOSE 9292
 
 # -b 0.0.0.0 is required: without it the server only listens *inside* the
 # container and your browser/curl can't reach it.
-# The pid file lives in /tmp so a crashed container never leaves a stale one in your folder.
+# The pid file lives in /tmp so it never lands in your folder (compose.yaml also deletes a
+# stale one on start: a stopped container keeps its /tmp).
 CMD ["bin/rails", "server", "-b", "0.0.0.0", "-p", "9292", "-P", "/tmp/server.pid"]
