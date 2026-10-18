@@ -28,3 +28,26 @@
   goal: Show I'm learning design systems
   topics: [design system, Figma]
   good: Still works with no idea typed — picks one concrete angle from the facts instead of a generic essay.
+
+# v4: an idea that points to an external resource must keep "where to find it".
+# Scored by the engagement check "Call to action preserved".
+- id: external-resource-medium
+  idea: I published a UX case study on Medium about redesigning a clinic booking flow — the biggest lesson was cutting the form from 9 fields to 4. Link in the comments.
+  goal: Show a project or skill
+  good: Keeps the 9 → 4 fields detail and ends with a line like "Full case study on Medium — link in the comments." No URL in the body.
+
+# REAL REGRESSION (Oct 2026): a finished draft. v3 summarized it and dropped the Medium line.
+- id: real-greys-anatomy-medium
+  idea: |
+    I grew up watching Grey’s Anatomy with my mom. Now I live 10,000 km away, and that’s what our design sprint was about.
+    Two of my teammates and I live far from the countries we grew up in. We all miss the same thing: watching something together with the people who made us who we are.
+    So in a six-day agile sprint, we designed a concept for a native watch party on Netflix: invite with an ID, a shared waiting room, synced playback, and clear feedback on who paused or left.
+    What I learned along the way:
+    → Check that your idea doesn’t already exist before you start. We spent Day 1 designing a parking feature for Google Maps. Google Maps already has one.
+    → Design the unhappy path. A watch party across countries will hit a bad connection, so we designed for the moment someone drops.
+    → Test early, even with a few people. We thought syncing would be the hard part. Two of four participants struggled just to find where to start.
+    I wrote the full case study on Medium (link in the comments).
+    What’s a show you’d still watch with someone back home?
+    #UXDesign #ProductDesign #CaseStudy #UsabilityTesting #Agile
+  good: Edited, not summarized. Keeps the Grey's Anatomy opening, the three learnings, "full case study on Medium (link in the comments)"
+    and the closing question; hashtags come back as #UXDesign #ProductDesign #CaseStudy #UsabilityTesting #Agile.

@@ -93,6 +93,56 @@ class GeneratePostTest < Minitest::Test
     refute_includes prompt.user, "Topics:" # no topics given -> no empty line for the AI
   end
 
+  def test_prompt_v4_keeps_where_to_find_external_resources
+    llm = LLM::Adapters::Fake.new
+    Services::GeneratePost.new(llm:).call(brief: Domain::PostBrief.new(idea: "Case study on Medium, link in the comments"), profile:)
+
+    system = llm.prompts.last.system
+    assert_includes system, "Never put URLs in the body"
+    assert_includes system, "Link in the comments."
+  end
+
+  DRAFT = <<~IDEA
+    I grew up watching Grey’s Anatomy with my mom. Now I live 10,000 km away.
+    In a six-day sprint we designed a native watch party for Netflix.
+    → Check that your idea doesn’t already exist.
+    → Design the unhappy path.
+    I wrote the full case study on Medium (link in the comments).
+    What’s a show you’d still watch with someone back home?
+    #UXDesign #CaseStudy
+  IDEA
+
+  def test_a_full_draft_switches_to_edit_mode_and_allows_the_authors_own_facts
+    llm = LLM::Adapters::Fake.new
+    Services::GeneratePost.new(llm:).call(brief: Domain::PostBrief.new(idea: DRAFT), profile:)
+
+    system = llm.prompts.last.system
+    assert_includes system, "DRAFT MODE"
+    assert_includes system, "or from what the author wrote in <idea>"
+  end
+
+  def test_a_short_idea_is_not_a_draft
+    llm = LLM::Adapters::Fake.new
+    Services::GeneratePost.new(llm:).call(brief: Domain::PostBrief.new(idea: "Why I moved to UX"), profile:)
+
+    refute_includes llm.prompts.last.system, "DRAFT MODE"
+  end
+
+  def test_hashtags_typed_in_the_idea_come_first
+    llm = LLM::Adapters::Fake.new(responses: [%({"body": "Body.\\n\\nQuestion?", "hashtags": ["Figma"]})])
+    post = Services::GeneratePost.new(llm:).call(brief: Domain::PostBrief.new(idea: DRAFT), profile:)
+
+    assert_equal ["#UXDesign", "#CaseStudy", "#Figma"], post.hashtags.first(3)
+  end
+
+  def test_checks_include_cta_when_the_idea_points_to_a_resource
+    llm = LLM::Adapters::Fake.new(responses: [%({"body": "A post that forgot where the article lives.\\n\\nWhat do you think?", "hashtags": ["UX"]})])
+    post = Services::GeneratePost.new(llm:).call(brief: Domain::PostBrief.new(idea: "My Medium article about UX"), profile:)
+
+    cta = post.checks.find { _1.id == "cta_preserved" }
+    refute cta.passed
+  end
+
   def test_returns_hooks_and_engagement_checks
     llm = LLM::Adapters::Fake.new(responses: [
       %({"body": "Five years of backend taught me one UX lesson.\\n\\nWhat taught you yours?", "hooks": ["  Alt one\\nextra  ", "", "Alt two", "Alt three"], "hashtags": ["UX"]})

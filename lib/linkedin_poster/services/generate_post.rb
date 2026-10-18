@@ -27,15 +27,16 @@ module LinkedinPoster
         response = @llm.complete(@prompt_builder.build(brief:, profile:, language:))
         data = @parser.parse_json(response.text, required_keys: %w[body])
 
-        # Priority: topics you chose > AI suggestions > profile keywords
-        tags = @hashtags.call(brief.topics, Array(data["hashtags"]), profile.keywords)
+        # Priority: hashtags you typed in the idea > topics you chose > AI suggestions > profile keywords
+        typed = brief.idea.to_s.scan(/(?<=^|\s)#[\p{L}\p{N}_]+/)
+        tags = @hashtags.call(typed, brief.topics, Array(data["hashtags"]), profile.keywords)
         body = fit_to_limit(strip_trailing_hashtags(data["body"]), tags)
 
         Domain::GeneratedPost.new(
           body:,
           hashtags: tags,
           hooks: clean_hooks(data["hooks"]),
-          checks: @engagement.call(body:, hashtags: tags),
+          checks: @engagement.call(body:, hashtags: tags, idea: brief.idea),
           provider: response.provider
         )
       end

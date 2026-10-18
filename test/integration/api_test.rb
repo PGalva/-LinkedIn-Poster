@@ -38,6 +38,14 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_includes response.parsed_body["full_text"], "#DesignSystem"
   end
 
+  test "re-check keeps the call to action when the idea is sent" do
+    post "/posts/check", params: { body: "Hook\n\nWhat would you do?", hashtags: ["#UX"], idea: "my case study on Medium" }, as: :json
+
+    assert_response :success
+    cta = response.parsed_body.find { _1["id"] == "cta_preserved" }
+    assert_equal false, cta["passed"]
+  end
+
   test "ranks job openings for the target roles first" do
     post "/posts/rank", params: { posts: [
       { text: "Carrot cake recipe" },

@@ -54,4 +54,28 @@ class EngagementCheckTest < Minitest::Test
   def test_long_paragraph_fails
     refute result("Hook\n\n#{'a' * 301}\n\nQuestion?")["paragraphs"].passed
   end
+
+  # ---- Call to action preserved (came from real use, v0.8) ----
+
+  def cta(body, idea) = checker.call(body:, hashtags: %w[#UX #A #B], idea:).find { _1.id == "cta_preserved" }
+
+  def test_no_cta_check_when_the_idea_points_nowhere
+    assert_nil cta(GOOD, "I moved from backend to UX")
+    assert_nil cta(GOOD, nil)
+  end
+
+  def test_medium_mentioned_in_the_idea_must_survive
+    idea = "Wrote a case study on Medium about redesigning a checkout, link in the comments"
+
+    refute cta(GOOD, idea).passed
+    assert_match(/medium|case study/, cta(GOOD, idea).tip)
+    assert cta("#{GOOD}\n\nFull case study: link in the comments.", idea).passed
+    assert cta("#{GOOD}\n\nI wrote the whole story on Medium.", idea).passed
+  end
+
+  def test_a_bare_url_in_the_idea_needs_a_where_to_find_line
+    idea = "My repo walkthrough https://example.com/x"
+    refute cta(GOOD, idea).passed
+    assert cta("#{GOOD}\n\nLink nos comentários.", idea).passed
+  end
 end

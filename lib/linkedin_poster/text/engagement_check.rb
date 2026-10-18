@@ -18,9 +18,18 @@ module LinkedinPoster
       LENGTH = (600..1_300) # long enough to say something, short enough to finish
       HASHTAGS = (3..5)
       LINK = %r{https?://|www\.}i
+      # The idea points to something outside the post (an article, a case study, a repo, a URL)...
+      RESOURCE = /https?:\/\/|www\.|\b(medium|github|substack|behance|dribbble|case study|estudo de caso|repo(?:sitory|sitório)?|portfolio|portfólio|article|artigo|link in the comments?|link nos coment[aá]rios)\b/i
+      # ...so the post must still say WHERE to find it: "link in the comments", or a named platform.
+      # Generic words ("article", "case study") trigger the check but don't satisfy it.
+      PLATFORMS = %w[medium github substack behance dribbble].freeze
+      WHERE_TO_FIND = /\b(in|on) the (first )?comments?\b|\bnos coment[aá]rios\b|\bno primeiro coment[aá]rio\b|\blink (below|abaixo|in bio)\b/i
+
       BAIT = /\b(comment\s+["'“]?(yes|sim|interested|eu quero)|like if|curta se|tag (a friend|someone)|marque (um amigo|algu[eé]m))\b/i
 
-      def call(body:, hashtags: [])
+      # idea: what the author typed. Only used by the "call to action preserved" check, which
+      # appears only when the idea points to an external resource.
+      def call(body:, hashtags: [], idea: nil)
         text = body.to_s.strip
         paragraphs = text.split(/\n\s*\n/).map(&:strip).reject(&:empty?)
         hook = text.lines.first.to_s.strip
@@ -39,11 +48,27 @@ module LinkedinPoster
           check(:hashtags, "#{HASHTAGS.min}–#{HASHTAGS.max} hashtags", HASHTAGS.cover?(Array(hashtags).size),
                 "Use #{HASHTAGS.min} to #{HASHTAGS.max} specific hashtags."),
           check(:no_bait, "No engagement bait", !text.match?(BAIT),
-                "Avoid 'comment YES' / 'tag a friend' — LinkedIn demotes it and it reads as spam.")
-        ]
+                "Avoid 'comment YES' / 'tag a friend' — LinkedIn demotes it and it reads as spam."),
+          cta_check(text, idea)
+        ].compact
       end
 
       private
+
+      # "The rule is in the prompt, but it is guaranteed in code": if the idea mentions Medium,
+      # a case study, a repo or a URL, the post must keep a line saying where to find it —
+      # "link in the comments" or the platform by name ("on Medium"). Not just "my article".
+      def cta_check(text, idea)
+        resources = idea.to_s.scan(RESOURCE).flatten.compact.map(&:downcase).uniq
+        resources = ["link"] if resources.empty? && idea.to_s.match?(RESOURCE) # a bare URL
+        return nil if resources.empty?
+
+        platforms = resources & PLATFORMS
+        passed = text.match?(WHERE_TO_FIND) || platforms.any? { text.downcase.include?(_1) }
+        what = (platforms + resources.reject { _1.start_with?("link") }).first || "an external link"
+        check(:cta_preserved, "Call to action preserved", passed,
+              "Your idea points to #{what} — keep one line saying where to find it (e.g. \"Link in the comments.\").")
+      end
 
       def check(id, label, passed, tip)
         Result.new(id: id.to_s, label:, passed: passed ? true : false, tip: passed ? nil : tip)

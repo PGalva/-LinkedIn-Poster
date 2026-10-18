@@ -114,7 +114,7 @@ function recheck() {
   clearTimeout(recheckTimer);
   recheckTimer = setTimeout(() => {
     chrome.runtime.sendMessage(
-      { type: "check-post", body: bodyField.value, hashtags: currentHashtags() },
+      { type: "check-post", body: bodyField.value, hashtags: currentHashtags(), idea: form.elements.idea.value },
       (response) => { if (response?.ok) renderChecks(response.data); }
     );
   }, 600);

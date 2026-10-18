@@ -13,7 +13,8 @@ class PostsController < ApplicationController
   def check
     body = params.require(:body)
     hashtags = Array(params[:hashtags]).map(&:to_s)
-    checks = LinkedinPoster::Text::EngagementCheck.new.call(body:, hashtags:)
+    idea = params[:idea].presence&.to_s # optional: enables the "call to action preserved" check
+    checks = LinkedinPoster::Text::EngagementCheck.new.call(body:, hashtags:, idea:)
 
     render json: checks.map(&:to_h)
   end

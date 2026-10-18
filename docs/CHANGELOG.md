@@ -3,6 +3,25 @@
 Where the code changed, and why — one section per step, newest first.
 Paths are relative to the repository root. See [ROADMAP](ROADMAP.md) for what comes next.
 
+## 0.8.0 — Post prompt v4: keep "where to find it"
+
+**Why:** in real use, a finished draft (Grey's Anatomy → a Netflix watch-party sprint, three learnings,
+"full case study on Medium (link in the comments)") came back summarized and without the Medium line.
+Three causes: "no links" was too blunt; "one idea / 600–1300 chars" made the AI treat a full draft as
+a seed to rewrite; and "use ONLY profile highlights" told it to drop the author's own stories.
+Rule in the prompt, guaranteed in code.
+
+| Area | File | Change |
+| --- | --- | --- |
+| Prompts | `lib/linkedin_poster/prompts/post_prompt_builder.rb` | v4: "Never put URLs in the body… keep ONE line saying where to find it"; **draft mode** (idea ≥ 400 chars or ≥ 4 lines → edit, don't summarize; keep every point, the where-to-find line and the question); facts may come from the profile **or the author's own idea** |
+| Services | `lib/linkedin_poster/services/generate_post.rb` | Hashtags you type in the idea come first |
+| Text rules | `lib/linkedin_poster/text/engagement_check.rb` | New check **Call to action preserved**: only when the idea mentions Medium, GitHub, a case study, an article, a repo or a URL; passes with "link in the comments" (EN/PT) or the platform by name — not just "my article" |
+| Services | `lib/linkedin_poster/services/generate_post.rb` | Passes the idea to the checklist |
+| HTTP | `app/controllers/posts_controller.rb` | `/posts/check` accepts an optional `idea` |
+| Extension | `extension/popup.js`, `background.js`, `dev/feed.html` | Live re-check sends the idea, so the new check keeps updating as you edit |
+| Prompt Lab | `bin/prompt-lab`, `prompt_lab/posts.yml` | Engagement checks receive the idea; new check "draft not summarized" (≥ 70% of a long idea survives); cases `external-resource-medium` and the real regression `real-greys-anatomy-medium` |
+| Tests | `test/text/engagement_check_test.rb`, `test/services/services_test.rb`, `test/integration/api_test.rb` | CTA check only when needed; Medium/URL cases; draft mode on/off; typed hashtags first; `idea` through the API |
+
 ## 0.7.1 — API refuses to start after an abrupt stop
 
 **Why:** after Docker Desktop was closed with the API running, `docker compose up` failed with

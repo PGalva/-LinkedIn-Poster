@@ -97,7 +97,11 @@ Done when: the popup generates a post + hashtags and you can copy it in one clic
 - [x] v2: "What do you want to say?" is the main input; goal is optional; topics/audience/tone under "More options"
 - [x] Prompt v3: hook under 150 chars, one idea, closing question, no links, 2 alternative hooks
 - [x] Engagement checklist without AI (`Text::EngagementCheck`), re-checked live via `POST /posts/check`
-- [ ] Run `bin/prompt-lab posts` on Ollama and record the v3 baseline
+- [x] v4 (from real use): keep "where to find it" when the idea points to Medium/a case study/a repo;
+      new checklist item "Call to action preserved"
+- [x] Draft mode: a finished draft is edited, not summarized; the author's own stories count as facts
+- [x] Real regression case (Grey's Anatomy + Medium) in `prompt_lab/posts.yml`
+- [ ] Run `bin/prompt-lab posts` on Ollama and record the v4 baseline
 - [ ] Try it with the API running and a real AI provider
 - [ ] Optional: move to React + Vite if the popup grows past one form
 
