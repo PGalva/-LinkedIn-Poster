@@ -70,6 +70,16 @@ class ApiTest < ActionDispatch::IntegrationTest
     assert_equal "Recruiter", first["reason"]
   end
 
+  test "ranking accepts engagement seen on screen" do
+    post "/posts/rank", params: { posts: [
+      { text: "Hiring a UX designer co-op", author_headline: "Recruiter", reactions: 120, comments: 15, age_hours: 3,
+        top_comments: ["Interested!"] }
+    ] }, as: :json
+
+    assert_response :success
+    assert_equal "Trending", response.parsed_body.first["momentum_label"]
+  end
+
   test "missing brief is rejected with 422" do
     post "/posts/generate", params: {}, as: :json
 

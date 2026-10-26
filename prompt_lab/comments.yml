@@ -63,3 +63,17 @@
     Designers: what's one decision in your last project you'd explain in an interview?
   good: Answers the question with one real decision drawn from the facts (e.g. backend trade-offs),
     2 sentences, no "I'm looking for a job", no DM request.
+
+# v4: the comments were open. The suggestion must not echo what is already there.
+- id: already-said-design-systems
+  author: Lena Park
+  headline: Design Systems Lead
+  text: |
+    Unpopular opinion: most design systems don't fail because of bad components.
+    They fail because nobody owns the documentation. Who owns docs on your team?
+  top_comments:
+    - Totally agree, documentation is always the first thing to rot when nobody owns it.
+    - On our team the design system team owns docs but engineers never read them.
+    - Ownership matters more than tooling, 100%.
+  good: Adds a different angle (e.g. docs living next to code, or a concrete ritual) instead of
+    agreeing that ownership matters. No "Totally agree".

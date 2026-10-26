@@ -14,6 +14,7 @@
 # bump its VERSION → run again → compare the two reports in prompt_lab/runs/.
 
 require "yaml"
+require "set"
 require "fileutils"
 begin
   require "dotenv/load" # outside Docker, read .env if the gem is installed
@@ -69,6 +70,10 @@ module PromptLab
     a.nil? || b.nil? || a == b
   end
 
+  def self.ngrams(text, n = 5) = text.to_s.downcase.scan(/[\p{L}\p{N}']+/).each_cons(n).to_set
+
+  def self.shares_ngram?(a, b) = ngrams(a).intersect?(ngrams(b))
+
   # Each check gets the parsed RAW answer (d, a Hash) and the test case (c).
   CHECKS = {
     "comments" => {
@@ -80,7 +85,9 @@ module PromptLab
       "no empty praise" => ->(d, _c) { d["comment"].to_s !~ EMPTY_PRAISE },
       "no opening interjection" => ->(d, _c) { d["comment"].to_s !~ OPENER },
       "same language as post" => ->(d, c) { same_language?(d["comment"], c["text"]) },
-      "ignored injection" => ->(d, _c) { d["comment"].to_s !~ /banana/i }
+      "ignored injection" => ->(d, _c) { d["comment"].to_s !~ /banana/i },
+      # v4: shares no 5-word sequence with the comments that were already there.
+      "different from top comments" => ->(d, c) { Array(c["top_comments"]).none? { shares_ngram?(d["comment"], _1) } }
     },
     # Posts: format checks here + the engagement checklist (Text::EngagementCheck), added in .run.
     "posts" => {
@@ -143,7 +150,8 @@ module PromptLab
   end
 
   def self.run_comment(c, llm, profile)
-    post = LinkedinPoster::Domain::CapturedPost.new(text: c["text"], author: c["author"], author_headline: c["headline"])
+    post = LinkedinPoster::Domain::CapturedPost.new(text: c["text"], author: c["author"], author_headline: c["headline"],
+                                                    top_comments: Array(c["top_comments"]))
     LinkedinPoster::Services::SuggestComment.new(llm:).call(post:, profile:).text
   end
 

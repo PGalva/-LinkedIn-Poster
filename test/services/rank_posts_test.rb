@@ -111,4 +111,38 @@ class RankPostsTest < Minitest::Test
     assert_equal "mentor", audience.type
     assert_equal "Mentor", audience.label
   end
+
+  # ---- Phase 4b: momentum (only what was visible on screen) ----
+
+  def ux_post(**engagement) = { text: "Thoughts on UX designer portfolios", **engagement }
+
+  def test_fresh_and_fast_posts_get_momentum_capped_at_three
+    fresh_fast = rank_with(vancouver_profile, ux_post(age_hours: 2, reactions: 200, comments: 30)).first
+    assert_equal 3, fresh_fast.momentum # +2 fast (145/h) + 1 fresh
+    assert_equal "Trending", fresh_fast.momentum_label
+    assert_equal 3 + 3, fresh_fast.score
+  end
+
+  def test_fresh_but_quiet_post_is_labelled_fresh
+    first = rank_with(vancouver_profile, ux_post(age_hours: 5, reactions: 2, comments: 0)).first
+    assert_equal 1, first.momentum
+    assert_equal "Fresh (5h)", first.momentum_label
+    assert_match(/Fresh \(5h\)/, first.reason)
+  end
+
+  def test_old_slow_post_and_unknown_age_get_nothing
+    assert_equal 0, rank_with(vancouver_profile, ux_post(age_hours: 96, reactions: 40, comments: 2)).first.momentum
+    assert_equal 0, rank_with(vancouver_profile, ux_post).first.momentum
+  end
+
+  def test_momentum_never_surfaces_an_irrelevant_viral_post
+    assert_empty rank_with(vancouver_profile, { text: "Carrot cake recipe", age_hours: 1, reactions: 9_000, comments: 800 })
+  end
+
+  def test_engagement_numbers_are_validated_in_the_domain
+    assert_raises(ValidationError) { Domain::CapturedPost.new(text: "x", reactions: -1) }
+    assert_raises(ValidationError) { Domain::CapturedPost.new(text: "x", comments: "many") }
+    post = Domain::CapturedPost.new(text: "x", top_comments: ["a" * 400, " ", "b", "b", "c", "d"])
+    assert_equal [300, 1, 1, 1], [*post.top_comments.map(&:size), post.top_comments.size - 2]
+  end
 end

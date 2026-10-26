@@ -15,6 +15,9 @@ module LinkedinPoster
     #   +4 recruiter · +4 hiring manager · +2 reference in your field   (from the author's headline)
     #   +3 per target company mentioned    (in the text, author name or headline)
     #   +2 per location mentioned          ("Vancouver")
+    # Score — WHEN (Phase 4b), only for posts that already scored on the rules above:
+    #   +1 fresh (24h or less: early comments get seen) · +1/+2 moving fast (engagement per hour)
+    #   capped at +3, so relevance to your jobs always wins over virality.
     #
     # The hiring bonus only counts when a target matched: "we're hiring an
     # accountant" is a job post, just not one for you.
@@ -26,6 +29,10 @@ module LinkedinPoster
       DEFAULT_AUDIENCE_WEIGHT = 2 # custom audience types from profile.yml
       COMPANY_WEIGHT = 3
       LOCATION_WEIGHT = 2
+      MOMENTUM_MAX = 3
+      FRESH_HOURS = 24
+      COMMENT_WEIGHT = 3          # a comment is a stronger signal than a reaction
+      FAST_PER_HOUR = [20, 3].freeze # engagement/hour for +2 and +1
 
       HIRING_SIGNALS = [
         # English
@@ -65,12 +72,15 @@ module LinkedinPoster
         companies = @extractor.matches(about, profile.target_companies)
         locations = @extractor.matches(about, profile.locations)
 
-        score = (targets.size * TARGET_WEIGHT) +
-                (job_opening ? HIRING_BONUS : 0) +
-                (keywords.size * KEYWORD_WEIGHT) +
-                audience_weight(audience) +
-                (companies.size * COMPANY_WEIGHT) +
-                (locations.size * LOCATION_WEIGHT)
+        relevance = (targets.size * TARGET_WEIGHT) +
+                    (job_opening ? HIRING_BONUS : 0) +
+                    (keywords.size * KEYWORD_WEIGHT) +
+                    audience_weight(audience) +
+                    (companies.size * COMPANY_WEIGHT) +
+                    (locations.size * LOCATION_WEIGHT)
+        # Momentum never makes an irrelevant post show up: viral is not the goal, being seen by hirers is.
+        momentum, momentum_label = relevance.positive? ? momentum_for(post) : [0, nil]
+        score = relevance + momentum
 
         Domain::RankedPost.new(
           post:, score:, job_opening:,
@@ -79,8 +89,25 @@ module LinkedinPoster
           author_type: audience&.type,
           author_label: audience&.label,
           matched_locations: locations,
-          matched_companies: companies
+          matched_companies: companies,
+          momentum:, momentum_label:
         )
+      end
+
+      # Uses only what was visible on screen. No age -> no momentum (we can't tell).
+      def momentum_for(post)
+        return [0, nil] if post.age_hours.nil?
+
+        hours = [post.age_hours, 1].max
+        per_hour = (post.reactions.to_i + (post.comments.to_i * COMMENT_WEIGHT)) / hours.to_f
+        fast = per_hour >= FAST_PER_HOUR[0] ? 2 : (per_hour >= FAST_PER_HOUR[1] ? 1 : 0)
+        fresh = post.age_hours <= FRESH_HOURS ? 1 : 0
+        bonus = [fast + fresh, MOMENTUM_MAX].min
+
+        label = if fast.positive? then "Trending"
+                elsif fresh.positive? then "Fresh (#{post.age_hours}h)"
+                end
+        [bonus, label]
       end
 
       def audience_weight(audience)

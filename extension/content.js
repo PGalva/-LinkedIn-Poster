@@ -15,7 +15,67 @@ function collectPost(postEl) {
   const text = postEl.querySelector(LP_SELECTORS.text)?.innerText?.trim() ?? "";
   const url = postEl.querySelector(LP_SELECTORS.permalink)?.href ?? location.href;
   const author = findAuthor(postEl);
-  return { text, author, author_headline: findAuthorHeadline(postEl, author), url };
+  return {
+    text, author, author_headline: findAuthorHeadline(postEl, author), url,
+    ...findEngagement(postEl),
+  };
+}
+
+// ---- Engagement: only what is visible on screen (Phase 4b) ----
+
+// "3.664" (pt) / "3,664" (en) -> 3664 · "1,2 mil" / "1.2K" -> 1200
+function parseCount(raw) {
+  const m = String(raw ?? "").trim().toLowerCase().match(/^([\d.,]+)\s*(mil|k|m)?$/);
+  if (!m) return null;
+  const n = m[2]
+    ? parseFloat(m[1].replace(",", ".")) * (m[2] === "m" ? 1e6 : 1e3)
+    : parseInt(m[1].replace(/[.,]/g, ""), 10);
+  return Number.isFinite(n) ? Math.round(n) : null;
+}
+
+// "há 2 d" / "2d" -> 48 · "há 3 h" -> 3 · "há 10 min" -> 0 · "1 sem" / "1w" -> 168
+function parseAgeHours(line) {
+  const m = String(line ?? "").replace(/^há\s+/i, "").match(/^(\d+)\s*(min|mo|sem|seg|yr|s|h|d|w|m|a|y)\b/i);
+  if (!m) return null;
+  const n = parseInt(m[1], 10);
+  const hours = { min: 0, seg: 0, s: 0, h: 1, d: 24, sem: 168, w: 168, mo: 720, m: 720, a: 8760, y: 8760, yr: 8760 };
+  const unit = m[2].toLowerCase();
+  return unit === "min" ? Math.floor(n / 60) : n * (hours[unit] ?? 0);
+}
+
+// Header lines = everything before the post text (author, headline, time…).
+function headerLines(postEl) {
+  const all = postLines(postEl.innerText);
+  const box = postEl.querySelector(LP_SELECTORS.text);
+  const stop = box ? all.indexOf(postLines(box.innerText)[0]) : -1;
+  return stop > 0 ? all.slice(0, stop) : all;
+}
+
+// The number inside an action button that belongs to the POST (not to a comment).
+function buttonCount(postEl, selector) {
+  const button = [...postEl.querySelectorAll(selector)].find((b) => !b.closest(LP_SELECTORS.comment));
+  if (!button) return null;
+  const leaf = [...button.querySelectorAll("*")].find((e) => e.children.length === 0 && parseCount(e.innerText) !== null);
+  return leaf ? parseCount(leaf.innerText) : 0; // a button without a number means 0
+}
+
+function textCount(postEl, pattern) {
+  const line = postLines(postEl.innerText).find((l) => pattern.test(l));
+  return line ? parseCount(line.match(pattern)[1]) : null;
+}
+
+function findEngagement(postEl) {
+  const reactions = buttonCount(postEl, LP_SELECTORS.reactionButton) ?? textCount(postEl, LP_SELECTORS.reactionsText);
+  const comments = buttonCount(postEl, LP_SELECTORS.commentButton) ?? textCount(postEl, LP_SELECTORS.commentsText);
+  const timeLine = headerLines(postEl).find((l) => LP_SELECTORS.headerTime.test(l));
+
+  // Only present when you opened the comments. Top 3 by LinkedIn's "Most relevant" order.
+  const top_comments = [...postEl.querySelectorAll(LP_SELECTORS.comment)]
+    .map((c) => c.querySelector(LP_SELECTORS.text)?.innerText?.trim() ?? "")
+    .filter((t) => t.length >= 15)
+    .slice(0, 3);
+
+  return { reactions, comments, age_hours: parseAgeHours(timeLine), top_comments };
 }
 
 // Lines as LinkedIn renders them; "• 3rd+" style suffixes are cut off.
@@ -30,10 +90,7 @@ function findAuthorHeadline(postEl, author) {
   if (old) return old;
   if (!author) return null;
 
-  const all = postLines(postEl.innerText);
-  const box = postEl.querySelector(LP_SELECTORS.text);
-  const stop = box ? all.indexOf(postLines(box.innerText)[0]) : -1;
-  const header = stop > 0 ? all.slice(0, stop) : all;
+  const header = headerLines(postEl);
   const at = header.lastIndexOf(author);
   if (at < 0) return null;
 
@@ -50,7 +107,7 @@ function findAuthor(postEl) {
   return postEl.querySelector(LP_SELECTORS.author)?.innerText?.trim() || null;
 }
 
-function renderPanel(postEl, { loading, text, angle, error, onRetry }) {
+function renderPanel(postEl, { loading, text, angle, error, onRetry, note }) {
   let panel = postEl.querySelector(".lp-panel");
   if (!panel) {
     panel = document.createElement("div");
@@ -88,7 +145,7 @@ function renderPanel(postEl, { loading, text, angle, error, onRetry }) {
 
   const meta = document.createElement("p");
   meta.className = "lp-meta";
-  meta.textContent = angle ? `Angle: ${angle} · review before posting` : "Review before posting";
+  meta.textContent = [angle && `Angle: ${angle}`, note, "review before posting"].filter(Boolean).join(" · ");
 
   const actions = document.createElement("div");
   actions.className = "lp-actions";
@@ -129,6 +186,9 @@ function suggest(postEl, button) {
       renderPanel(postEl, {
         text: response.data.text,
         angle: response.data.angle,
+        note: post.top_comments.length
+          ? `avoided repeating ${post.top_comments.length} visible comments`
+          : "tip: open the comments first to avoid repeating them",
         onRetry: () => suggest(postEl, button),
       });
     } else {
@@ -191,12 +251,12 @@ function flushRank() {
 function renderBadge(postEl, ranked) {
   postEl.querySelector(".lp-badge")?.remove();
   const hirer = ["recruiter", "hiring_manager"].includes(ranked.author_type);
-  const icon = hirer ? "🎯" : ranked.job_opening ? "💼" : "✨";
+  const icon = hirer ? "🎯" : ranked.job_opening ? "💼" : ranked.momentum_label === "Trending" ? "🔥" : "✨";
 
   const badge = document.createElement("p");
   badge.className = `lp-badge${hirer || ranked.job_opening ? " lp-badge--high" : ""}`;
   badge.textContent = `${icon} ${ranked.reason}`;
-  badge.title = `Why this post: score ${ranked.score} (rules in RankPosts, no AI)`;
+  badge.title = `Why this post: score ${ranked.score}${ranked.momentum ? ` (+${ranked.momentum} momentum)` : ""} — rules in RankPosts, no AI`;
   postEl.querySelector(".lp-button")?.after(badge);
 }
 

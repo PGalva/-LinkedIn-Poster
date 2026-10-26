@@ -39,6 +39,24 @@ class SuggestCommentTest < Minitest::Test
     assert_includes prompt.user, "<author>\nAna — Tech Recruiter | Design & Engineering\n</author>"
   end
 
+  def test_top_comments_go_in_as_already_said
+    llm = LLM::Adapters::Fake.new
+    post = Domain::CapturedPost.new(text: "Design systems fail without owners.",
+                                    top_comments: ["Totally agree, ownership is key", "Docs matter"])
+    Services::SuggestComment.new(llm:).call(post:, profile:)
+
+    prompt = llm.prompts.last
+    assert_includes prompt.user, "<comments>\nAlready said by others (do not repeat):\n- Totally agree, ownership is key"
+    assert_includes prompt.system, "do NOT repeat those points"
+  end
+
+  def test_no_comments_block_when_none_were_visible
+    llm = LLM::Adapters::Fake.new
+    Services::SuggestComment.new(llm:).call(post: captured_post, profile:)
+
+    refute_includes llm.prompts.last.user, "<comments>"
+  end
+
   def test_unknown_author_gets_the_peer_approach
     llm = LLM::Adapters::Fake.new
     Services::SuggestComment.new(llm:).call(post: captured_post, profile:)

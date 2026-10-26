@@ -32,8 +32,18 @@ const LP_SELECTORS = {
   // Current feed: the author's headline has NO stable attribute. We read the post's text lines
   // between the author's name and the post text and skip the known noise below.
   // Checked on the real feed (Oct 2026): 11 of 13 cards; the rest were company pages or job updates.
-  headerNoise: /^(…|\.\.\.|\d+º(\s*e\s*\+)?|\d+(st|nd|rd|th)\+?|\+?\s*(Seguir|Follow)|Promovida|Promoted|Promovida pela empresa.*|Promoted by.*|Sugestões|Suggested|Publicação no feed|Feed post|Editado|Edited|Verificado|Verified|Conectar|Connect|Acesse o site|Visit (the )?website|Saiba mais|Learn more|💡 Suggest comment|[🎯💼✨] .*)$/i,
+  headerNoise: /^(…|\.\.\.|\d+º(\s*e\s*\+)?|\d+(st|nd|rd|th)\+?|\+?\s*(Seguir|Follow)|Promovida|Promoted|Promovida pela empresa.*|Promoted by.*|Sugestões|Suggested|Publicação no feed|Feed post|Editado|Edited|Verificado|Verified|Conectar|Connect|Acesse o site|Visit (the )?website|Saiba mais|Learn more|💡 Suggest comment|[🎯💼✨🔥] .*)$/i,
   headerTime: /^(há\s+)?\d+\s*(s|seg|min|h|d|sem|w|m|mo|a|y|anos?|meses?|dias?|horas?)\b/i,
   headerFollowers: /\b[\d.,]+\s*(mil\s+)?(seguidores|followers)\b/i, // only company pages show followers there
   permalink: "a[href*='/feed/update/']",
+
+  // ---- Engagement (Phase 4b) ----
+  // Current feed (Oct 2026): the numbers live INSIDE the action buttons (no "533 reactions" text).
+  reactionButton: 'button[aria-label^="Situação do botão de reação"], button[aria-label^="Reaction button state"]',
+  commentButton: 'button[aria-label="Comentar"], button[aria-label="Comment"]',
+  // Older markup: the counts as text lines.
+  reactionsText: /^([\d.,]+\s*(?:mil|k|m)?)\s*(?:reações|reação|reactions?)$/i,
+  commentsText: /^([\d.,]+\s*(?:mil|k|m)?)\s*(?:comentários?|comments?)$/i,
+  // Comments only exist in the DOM after you open them. Listed in LinkedIn's "Most relevant" order.
+  comment: '[componentkey^="replaceableComment_urn:li:comment"]',
 };

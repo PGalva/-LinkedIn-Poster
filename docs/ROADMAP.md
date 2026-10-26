@@ -3,7 +3,8 @@
 Everything runs locally with Docker and a local AI (Ollama). The extension works on the real feed
 (new markup, Oct 2026): it suggests comments, badges the posts worth engaging with and knows who wrote
 them (recruiter, hiring manager, field reference, peer). The Post Creator starts from your own idea.
-Next: calibrate 4c with real use, then engagement signals (4b) and history (5).
+Engagement signals (4b) are in: badges favour posts where a comment will be seen, and suggestions avoid
+repeating visible comments. Next: history (5).
 
 Each phase is a **vertical slice**: it delivers something that works end to end before the next one starts.
 
@@ -15,6 +16,7 @@ Each phase is a **vertical slice**: it delivers something that works end to end 
 | 2 | Chrome extension in the feed | In progress |
 | 3 | Post Creator (extension popup) | v2 built (idea + engagement), needs a real run |
 | 4 | Job-focused feed ranking | Done: badges in the feed (v0.7) |
+| 4b | Engagement signals: momentum + "already said" comments | Done (v0.9) — calibrate |
 | 4c | Audience targeting: who wrote it (recruiter, hiring manager, peer), locations, target companies | Done (v0.7) — calibrate with real use |
 | 5 | History (ActiveRecord + SQLite) and metrics | Not started |
 | 6 | Market insights: skill demand from job posts + profile audit | Proposed (needs Phase 5 storage) |
@@ -120,14 +122,15 @@ hiring posts first.
 - [x] Extension sends visible posts to `/posts/rank` and badges the ones that score, with their reason
 - [ ] Calibrate terms and weights with real feed posts
 
-### Phase 4b — Engagement signals (proposed)
+### Phase 4b — Engagement signals (done in v0.9)
 
 Done when: ranking favours posts where a comment will actually be seen, and suggestions avoid
 repeating what top comments already said.
 
-- [ ] Capture what is already on screen: reactions, comments count and post age (no crawling)
-- [ ] Ranking bonus for momentum (engagement relative to age), capped so job relevance still wins
-- [ ] Send the 3 most-liked comments to the prompt as "already said — add something different"
+- [x] Capture what is already on screen: reactions, comments count and post age (no crawling)
+- [x] Ranking bonus for momentum (engagement relative to age), capped so job relevance still wins
+- [x] Send the top 3 visible comments (LinkedIn's "Most relevant" order) to the prompt as "already said — add something different"
+- [ ] Calibrate momentum tiers with real use (20/h and 3/h are first guesses)
 
 ### Phase 4c — Audience targeting (done in v0.7)
 

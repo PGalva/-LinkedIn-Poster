@@ -3,6 +3,25 @@
 Where the code changed, and why — one section per step, newest first.
 Paths are relative to the repository root. See [ROADMAP](ROADMAP.md) for what comes next.
 
+## 0.9.0 — Phase 4b: engagement signals (momentum + "already said")
+
+**Why:** being seen by hirers also depends on *when* and *where* you comment: early comments on posts
+that are moving get seen, and a comment that repeats the top ones disappears. Only what is visible on
+screen is used — no crawling.
+
+| Area | File | Change |
+| --- | --- | --- |
+| Extension | `extension/selectors.js` | Engagement selectors: counts now live **inside** the Like/Comment buttons (Oct 2026 feed); old "533 reactions" text kept as fallback; visible comments |
+| Extension | `extension/content.js` | `findEngagement()`: reactions, comments, post age (`há 3 d` → 72h) and up to 3 visible comments (LinkedIn's "Most relevant" order); `parseCount` ("3.664", "1,2 mil", "1.2K"); 🔥 badge; panel says how many comments were avoided or suggests opening them |
+| Extension | `extension/dev/feed.html` | Recruiter card gains counts in buttons and two open comments |
+| Domain | `lib/linkedin_poster/domain/captured_post.rb` | Optional `reactions`, `comments`, `age_hours` (non-negative integers, validated), `top_comments` (max 3 × 300 chars) |
+| Domain | `lib/linkedin_poster/domain/ranked_post.rb` | `momentum` (0–3) and `momentum_label` ("Trending", "Fresh (5h)") in the reason |
+| Services | `lib/linkedin_poster/services/rank_posts.rb` | Momentum: +1 fresh (≤ 24h), +1/+2 fast (engagement per hour, comments weigh 3×), capped at +3 and **only for posts already relevant** |
+| Prompts | `lib/linkedin_poster/prompts/comment_prompt_builder.rb` | v4: visible comments go in `<comments>` as "already said — do not repeat"; treated as third-party data |
+| HTTP | `app/controllers/comments_controller.rb`, `posts_controller.rb` | Accept the engagement fields |
+| Prompt Lab | `bin/prompt-lab`, `prompt_lab/comments.yml` | Cases accept `top_comments`; new check "different from top comments" (no shared 5-word sequence); new case `already-said-design-systems` |
+| Tests | `test/services/rank_posts_test.rb`, `services_test.rb`, `test/integration/api_test.rb` | Momentum tiers and cap, irrelevant viral posts stay out, validation, "already said" block, API |
+
 ## 0.8.0 — Post prompt v4: keep "where to find it"
 
 **Why:** in real use, a finished draft (Grey's Anatomy → a Netflix watch-party sprint, three learnings,

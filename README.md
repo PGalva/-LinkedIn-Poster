@@ -80,9 +80,12 @@ target scores nothing.
 
 Scoring — who wrote it and where: the extension reads the author's headline, and the profile's
 `audiences` decide who they are: **+4** recruiter, **+4** hiring manager, **+2** reference in your field.
-Plus **+3** per `target_companies` and **+2** per `locations` mentioned. Posts that score get a badge in
+Plus **+3** per `target_companies` and **+2** per `locations` mentioned. Then *when*: up to **+3**
+momentum for posts that are fresh (≤ 24h) or moving fast, only for posts that already scored — virality
+alone never shows a post. Posts that score get a badge in
 the feed explaining why ("🎯 Hiring manager · Vancouver · UI/UX Design"), and the comment prompt adapts
-to the author (a recruiter gets a short peer-like comment, never a job request).
+to the author (a recruiter gets a short peer-like comment, never a job request). Open a post's comments
+before clicking 💡: the visible ones go to the prompt as "already said", so your comment adds a new angle.
 
 ### Choosing an AI provider
 
@@ -132,10 +135,10 @@ If the button doesn't show up, LinkedIn probably changed its HTML: open the feed
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
 | GET | `/health` | — | `{ ok, provider }` |
-| POST | `/comments/suggest` | `{ post: { text, author?, author_headline?, url? } }` | `{ text, angle, provider }` |
+| POST | `/comments/suggest` | `{ post: { text, author?, author_headline?, url?, reactions?, comments?, age_hours?, top_comments[]? } }` | `{ text, angle, provider }` |
 | POST | `/posts/generate` | `{ brief: { idea?, goal?, topics[]?, audience?, tone? } }` (idea or goal) | `{ body, hashtags[], hooks[], checks[], full_text, provider }` |
 | POST | `/posts/check` | `{ body, hashtags[] }` | `[{ id, label, passed, tip }]` — engagement checklist, no AI |
-| POST | `/posts/rank` | `{ posts: [{ text, author?, author_headline? }], limit? }` | `[{ post, score, job_opening, matched_targets, matched_keywords, author_type, author_label, matched_locations, matched_companies, reason }]` |
+| POST | `/posts/rank` | `{ posts: [{ text, author?, author_headline?, reactions?, comments?, age_hours? }], limit? }` | `[{ post, score, job_opening, matched_targets, matched_keywords, author_type, author_label, matched_locations, matched_companies, momentum, momentum_label, reason }]` |
 
 Errors: `422` invalid input · `429` AI rate limit · `502` AI provider error.
 
