@@ -3,6 +3,20 @@
 Where the code changed, and why — one section per step, newest first.
 Paths are relative to the repository root. See [ROADMAP](ROADMAP.md) for what comes next.
 
+## 0.9.1 — Post Creator survives closing the popup
+
+**Why:** Chrome destroys an extension popup as soon as it loses focus. Switching tabs while the AI
+was writing (1–3 minutes on a local model) threw the result away, and a half-typed idea was lost too.
+
+| Area | File | Change |
+| --- | --- | --- |
+| Extension | `extension/background.js` | **Post jobs:** `start-post-job` returns at once; the service worker calls `/posts/generate`, writes `postJob` (running → done/error) to `chrome.storage`, keeps itself awake every 20s while waiting, and shows a toolbar badge (… / ✓ / !) |
+| Extension | `extension/popup.js` | Reads the job on open and live via `storage.onChanged`; a finished job is shown once and marked as seen, so reopening keeps your edits; brief saved while typing; jobs stuck "running" for 6+ min are reported as interrupted |
+| Extension | `extension/manifest.json` | Version 0.4.0 |
+
+Lesson: UI pages are disposable; long work belongs to something that outlives them, and state lives
+in storage — the same reason the API is stateless and the domain objects are immutable.
+
 ## 0.9.0 — Phase 4b: engagement signals (momentum + "already said")
 
 **Why:** being seen by hirers also depends on *when* and *where* you comment: early comments on posts

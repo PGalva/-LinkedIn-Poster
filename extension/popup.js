@@ -15,21 +15,73 @@ const copyButton = document.getElementById("copy");
 
 const FIELDS = ["idea", "goal", "topics", "audience", "tone"];
 
-// Remember the last brief and draft: popups close as soon as you click away.
-chrome.storage.local.get(["lastBrief", "lastDraft"]).then(({ lastBrief, lastDraft }) => {
+// Popups close as soon as you click away, so NOTHING important lives only in this page:
+// - the brief is saved while you type;
+// - generation runs in background.js (a "job" in chrome.storage), not here;
+// - the last draft is saved on every edit.
+const JOB_KEY = "postJob";
+const STALE_AFTER_MS = 6 * 60 * 1000; // a job "running" longer than this was interrupted
+
+chrome.storage.local.get(["lastBrief", "lastDraft", JOB_KEY]).then(({ lastBrief, lastDraft, [JOB_KEY]: job }) => {
   FIELDS.forEach((name) => {
     if (lastBrief?.[name]) form.elements[name].value = lastBrief[name];
   });
-  if (lastDraft) {
+  if (job && !job.seen) {
+    applyJob(job); // a job finished (or is still running) since the popup was last open
+  } else if (lastDraft) {
+    draftJobId = lastDraft.jobId;
     showResult(lastDraft, "Your last draft. Edit it or write a new one.");
     recheck();
   }
 });
 
+// Live updates while the popup stays open.
+chrome.storage.onChanged.addListener((changes, area) => {
+  const job = changes[JOB_KEY]?.newValue;
+  if (area === "local" && job && !job.seen) applyJob(job);
+});
+
+function applyJob(job) {
+  if (job.status === "running") {
+    if (Date.now() - job.startedAt > STALE_AFTER_MS) {
+      chrome.storage.local.remove(JOB_KEY);
+      setBusy(false, "⚠️ The last generation was interrupted. Try again.");
+      return;
+    }
+    const seconds = Math.round((Date.now() - job.startedAt) / 1000);
+    setBusy(true, `Writing your post… ${seconds}s so far. You can close this popup — it keeps going (watch the badge).`);
+    return;
+  }
+
+  // Shown once: mark it as seen so reopening the popup shows your (possibly edited) draft instead.
+  chrome.action.setBadgeText({ text: "" });
+  chrome.storage.local.set({ [JOB_KEY]: { ...job, seen: true } });
+  if (job.status === "done") {
+    const d = job.data;
+    showResult({ body: d.body, hashtags: d.hashtags, hooks: d.hooks ?? [], checks: d.checks ?? [] },
+               "Done. Edit anything before copying.");
+    saveDraft(job.id);
+    button.disabled = false;
+  } else {
+    setBusy(false, `⚠️ ${job.error ?? "unknown error"}`);
+  }
+}
+
+// Save the brief while typing (debounced), not only on submit.
+let briefTimer;
+form.addEventListener("input", () => {
+  clearTimeout(briefTimer);
+  briefTimer = setTimeout(() => chrome.storage.local.set({ lastBrief: formValues() }), 300);
+});
+
+function formValues() {
+  return Object.fromEntries(FIELDS.map((name) => [name, form.elements[name].value.trim()]));
+}
+
 form.addEventListener("submit", (event) => {
   event.preventDefault();
 
-  const values = Object.fromEntries(FIELDS.map((name) => [name, form.elements[name].value.trim()]));
+  const values = formValues();
   chrome.storage.local.set({ lastBrief: values });
 
   const brief = {
@@ -40,16 +92,10 @@ form.addEventListener("submit", (event) => {
     ...(values.tone && { tone: values.tone }),
   };
 
-  setBusy(true, "Writing your post… (a local model on CPU can take 1–3 minutes)");
-  chrome.runtime.sendMessage({ type: "generate-post", brief }, (response) => {
-    if (response?.ok) {
-      const draft = { body: response.data.body, hashtags: response.data.hashtags, hooks: response.data.hooks ?? [], checks: response.data.checks ?? [] };
-      showResult(draft, "Done. Edit anything before copying.");
-      saveDraft();
-      button.disabled = false;
-    } else {
-      setBusy(false, `⚠️ ${response?.error ?? "unknown error"}`);
-    }
+  setBusy(true, "Writing your post… You can close this popup — it keeps going (watch the badge).");
+  chrome.runtime.sendMessage({ type: "start-post-job", brief }, (response) => {
+    if (response?.alreadyRunning) status.textContent = "Still writing the previous post — the result will show up here.";
+    else if (!response?.ok) setBusy(false, "⚠️ Couldn't start. Reload the extension and try again.");
   });
 });
 
@@ -127,9 +173,13 @@ function currentHashtags() {
   return hashtagsField.value.split(/\s+/).filter(Boolean);
 }
 
-function saveDraft() {
+// jobId marks which generation this draft came from, so reopening the popup doesn't
+// overwrite your edits with the same result again.
+let draftJobId;
+function saveDraft(jobId = draftJobId) {
+  draftJobId = jobId;
   const hooks = [...hooksList.querySelectorAll("li > span")].map((s) => s.textContent);
-  chrome.storage.local.set({ lastDraft: { body: bodyField.value, hashtags: currentHashtags(), hooks, checks: [] } });
+  chrome.storage.local.set({ lastDraft: { body: bodyField.value, hashtags: currentHashtags(), hooks, checks: [], jobId } });
 }
 
 copyButton.addEventListener("click", async () => {

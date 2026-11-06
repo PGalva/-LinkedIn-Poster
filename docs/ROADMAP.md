@@ -104,6 +104,7 @@ Done when: the popup generates a post + hashtags and you can copy it in one clic
 - [x] Draft mode: a finished draft is edited, not summarized; the author's own stories count as facts
 - [x] Real regression case (Grey's Anatomy + Medium) in `prompt_lab/posts.yml`
 - [ ] Run `bin/prompt-lab posts` on Ollama and record the v4 baseline
+- [x] Generation keeps running when the popup closes (background job + badge), brief saved while typing
 - [ ] Try it with the API running and a real AI provider
 - [ ] Optional: move to React + Vite if the popup grows past one form
 
