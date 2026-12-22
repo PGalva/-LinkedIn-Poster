@@ -2,6 +2,7 @@
 
 require "json"
 require "set"
+require "time" # Time#iso8601 for history dates
 
 # Núcleo do LinkedIn Poster.
 #
@@ -26,6 +27,9 @@ end
   domain/comment_suggestion
   domain/generated_post
   domain/ranked_post
+  domain/history_entry
+
+  history/memory
 
   llm/errors
   llm/response
@@ -44,6 +48,7 @@ end
   text/language_detector
   text/engagement_check
   text/author_classifier
+  text/kept_ratio
 
   prompts/comment_prompt_builder
   prompts/post_prompt_builder
@@ -51,4 +56,7 @@ end
   services/suggest_comment
   services/generate_post
   services/rank_posts
+  services/record_suggestion
+  services/publish_suggestion
+  services/history_stats
 ].each { |file| require_relative "linkedin_poster/#{file}" }
