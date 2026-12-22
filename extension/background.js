@@ -6,11 +6,15 @@
 // The AI key NEVER lives in the extension — it stays on the Rails server.
 const API_URL = "http://localhost:9292";
 
+// [path, body, method] — method defaults to POST.
 const ROUTES = {
   "suggest-comment": (msg) => ["/comments/suggest", { post: msg.post }],
   "generate-post": (msg) => ["/posts/generate", { brief: msg.brief }],
   "check-post": (msg) => ["/posts/check", { body: msg.body, hashtags: msg.hashtags, idea: msg.idea }],
   "rank-posts": (msg) => ["/posts/rank", { posts: msg.posts, limit: msg.limit }],
+  // Phase 5: "I posted it" sends what you actually published (after your edits)
+  "publish-suggestion": (msg) => [`/history/${Number(msg.id)}/publish`, { text: msg.text }],
+  "history-stats": (msg) => [`/history/stats?days=${Number(msg.days) || 7}`, null, "GET"],
 };
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -22,17 +26,17 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   const route = ROUTES[message.type];
   if (!route) return false;
 
-  const [path, body] = route(message);
-  callApi(path, body).then(sendResponse);
+  const [path, body, method] = route(message);
+  callApi(path, body, method).then(sendResponse);
   return true; // keep the channel open for the async response
 });
 
-async function callApi(path, body) {
+async function callApi(path, body, method = "POST") {
   try {
     const res = await fetch(`${API_URL}${path}`, {
-      method: "POST",
+      method,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      ...(method === "GET" ? {} : { body: JSON.stringify(body) }),
     });
     const data = await res.json();
     return res.ok ? { ok: true, data } : { ok: false, error: data.error ?? `HTTP ${res.status}` };

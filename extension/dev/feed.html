@@ -38,6 +38,7 @@
         "generate-post": (msg) => ["/posts/generate", { brief: msg.brief }],
         "check-post": (msg) => ["/posts/check", { body: msg.body, hashtags: msg.hashtags, idea: msg.idea }],
         "rank-posts": (msg) => ["/posts/rank", { posts: msg.posts, limit: msg.limit }],
+        "publish-suggestion": (msg) => [`/history/${Number(msg.id)}/publish`, { text: msg.text }],
       };
       window.chrome = {
         runtime: {

@@ -107,7 +107,7 @@ function findAuthor(postEl) {
   return postEl.querySelector(LP_SELECTORS.author)?.innerText?.trim() || null;
 }
 
-function renderPanel(postEl, { loading, text, angle, error, onRetry, note }) {
+function renderPanel(postEl, { loading, text, angle, error, onRetry, note, id }) {
   let panel = postEl.querySelector(".lp-panel");
   if (!panel) {
     panel = document.createElement("div");
@@ -164,6 +164,24 @@ function renderPanel(postEl, { loading, text, angle, error, onRetry, note }) {
   });
 
   actions.append(another, copy);
+
+  // Phase 5: after pasting it on LinkedIn, tell the tool. It stores your final text (edits included)
+  // so the history shows what you published and how much of the AI's text you kept.
+  // No id = history couldn't be saved on the server; the suggestion still works without it.
+  if (id) {
+    const posted = document.createElement("button");
+    posted.type = "button";
+    posted.textContent = "I posted it";
+    posted.addEventListener("click", () => {
+      posted.disabled = true;
+      chrome.runtime.sendMessage({ type: "publish-suggestion", id, text: area.value }, (response) => {
+        posted.textContent = response?.ok ? "Saved to history ✓" : "Couldn't save — try again";
+        posted.disabled = Boolean(response?.ok);
+      });
+    });
+    actions.prepend(posted);
+  }
+
   panel.append(area, meta, actions);
 }
 
@@ -186,6 +204,7 @@ function suggest(postEl, button) {
       renderPanel(postEl, {
         text: response.data.text,
         angle: response.data.angle,
+        id: response.data.id,
         note: post.top_comments.length
           ? `avoided repeating ${post.top_comments.length} visible comments`
           : "tip: open the comments first to avoid repeating them",

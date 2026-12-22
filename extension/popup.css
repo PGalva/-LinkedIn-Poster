@@ -103,3 +103,8 @@ button.small { margin: 0; padding: 4px 10px; font-size: 12px; }
 #checks .pass .mark { color: var(--ok); }
 #checks .fail .mark { color: var(--warn); }
 #checks small { grid-column: 2; color: var(--muted); font-size: 12px; }
+
+/* Phase 5: "I posted it" sits under Copy, quieter than the main action */
+button.secondary { background: transparent; color: var(--blue); border: 1px solid var(--blue); margin-top: 6px; }
+button.secondary:hover { background: transparent; text-decoration: underline; }
+[hidden] { display: none !important; }

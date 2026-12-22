@@ -12,6 +12,8 @@ const hooksBlock = document.getElementById("hooks-block");
 const hooksList = document.getElementById("hooks");
 const checksList = document.getElementById("checks");
 const copyButton = document.getElementById("copy");
+const postedButton = document.getElementById("posted");
+const historyLine = document.getElementById("history-line");
 
 const FIELDS = ["idea", "goal", "topics", "audience", "tone"];
 
@@ -58,7 +60,7 @@ function applyJob(job) {
   chrome.storage.local.set({ [JOB_KEY]: { ...job, seen: true } });
   if (job.status === "done") {
     const d = job.data;
-    showResult({ body: d.body, hashtags: d.hashtags, hooks: d.hooks ?? [], checks: d.checks ?? [] },
+    showResult({ body: d.body, hashtags: d.hashtags, hooks: d.hooks ?? [], checks: d.checks ?? [], historyId: d.id },
                "Done. Edit anything before copying.");
     saveDraft(job.id);
     button.disabled = false;
@@ -100,6 +102,9 @@ form.addEventListener("submit", (event) => {
 });
 
 function showResult(draft, message) {
+  historyId = draft.historyId ?? null;
+  published = Boolean(draft.published);
+  renderPosted();
   bodyField.value = draft.body;
   hashtagsField.value = (draft.hashtags ?? []).join(" ");
   renderHooks(draft.hooks ?? []);
@@ -179,14 +184,59 @@ let draftJobId;
 function saveDraft(jobId = draftJobId) {
   draftJobId = jobId;
   const hooks = [...hooksList.querySelectorAll("li > span")].map((s) => s.textContent);
-  chrome.storage.local.set({ lastDraft: { body: bodyField.value, hashtags: currentHashtags(), hooks, checks: [], jobId } });
+  chrome.storage.local.set({
+    lastDraft: { body: bodyField.value, hashtags: currentHashtags(), hooks, checks: [], jobId, historyId, published },
+  });
+}
+
+function fullText() {
+  return [bodyField.value.trim(), hashtagsField.value.trim()].filter(Boolean).join("\n\n");
 }
 
 copyButton.addEventListener("click", async () => {
-  const text = [bodyField.value.trim(), hashtagsField.value.trim()].filter(Boolean).join("\n\n");
-  await navigator.clipboard.writeText(text);
+  await navigator.clipboard.writeText(fullText());
   status.textContent = "Copied to clipboard.";
 });
+
+// ---- Phase 5: history ----
+// historyId comes from the API with each generated post (null if the server couldn't save it).
+let historyId = null;
+let published = false;
+
+function renderPosted() {
+  postedButton.hidden = !historyId;
+  postedButton.disabled = published;
+  postedButton.textContent = published ? "Saved to history ✓" : "I posted it";
+}
+
+// After pasting on LinkedIn: store the final text (your edits included).
+postedButton.addEventListener("click", () => {
+  postedButton.disabled = true;
+  chrome.runtime.sendMessage({ type: "publish-suggestion", id: historyId, text: fullText() }, (response) => {
+    if (response?.ok) {
+      published = true;
+      saveDraft();
+      loadStats();
+    } else {
+      status.textContent = `⚠️ ${response?.error ?? "Couldn't save to history"}`;
+    }
+    renderPosted();
+  });
+});
+
+// One line at the top: what you published this week. Quiet if the API is offline.
+function loadStats() {
+  chrome.runtime.sendMessage({ type: "history-stats", days: 7 }, (response) => {
+    if (!response?.ok) return;
+    const { comments, posts } = response.data;
+    const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+    historyLine.textContent =
+      `This week: ${plural(comments.published, "comment")} and ${plural(posts.published, "post")} published ` +
+      `(${comments.suggested + posts.suggested} suggested).`;
+    historyLine.hidden = false;
+  });
+}
+loadStats();
 
 function setBusy(busy, message) {
   button.disabled = busy;

@@ -8,6 +8,7 @@
   <body>
     <main>
       <h1>Post Creator</h1>
+      <p class="hint" id="history-line" hidden></p>
 
       <form id="brief-form">
         <label for="idea">What do you want to say? <span aria-hidden="true">*</span></label>
@@ -71,7 +72,8 @@
         <p class="hint">Rules of thumb, not guarantees. They update as you edit.</p>
 
         <button type="button" id="copy">Copy post</button>
-        <p class="hint">Review it, then paste it into LinkedIn yourself.</p>
+        <button type="button" id="posted" class="secondary" hidden>I posted it</button>
+        <p class="hint">Review it, paste it into LinkedIn yourself, then press "I posted it" to keep it in your history.</p>
       </section>
     </main>
     <script src="popup.js"></script>
