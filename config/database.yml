@@ -1,0 +1,19 @@
+# History lives in ONE SQLite file per environment, inside storage/ (ignored by git).
+# With Docker the project folder is mounted, so the file stays on your disk between restarts.
+# Why SQLite and not Postgres: docs/adr/0004-history-in-sqlite-behind-a-port.md
+default: &default
+  adapter: sqlite3
+  pool: 5
+  timeout: 5000
+
+development:
+  <<: *default
+  database: storage/development.sqlite3
+
+test:
+  <<: *default
+  database: storage/test.sqlite3
+
+production:
+  <<: *default
+  database: storage/production.sqlite3

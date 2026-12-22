@@ -4,6 +4,8 @@ config/profile.yml
 vendor/
 log/
 tmp/
+# History database (Phase 5): your data, not code
+storage/*.sqlite3*
 *.log
 _to_delete/
 prompt_lab/runs/

@@ -5,8 +5,9 @@ class PostsController < ApplicationController
   def generate
     brief = LinkedinPoster::Domain::PostBrief.new(**brief_params.to_h.symbolize_keys)
     post = LinkedinPoster::Services::GeneratePost.new(llm:).call(brief:, profile:)
+    entry = recorder.post(brief:, generated: post) # nil if history couldn't be saved
 
-    render json: post.to_h.merge(full_text: post.to_text)
+    render json: post.to_h.merge(full_text: post.to_text, id: entry&.id)
   end
 
   # Extension popup -> "re-check my edited post" (rules only, no AI: instant and free)

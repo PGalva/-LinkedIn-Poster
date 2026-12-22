@@ -7,6 +7,11 @@ Rails.application.routes.draw do
   post "/posts/check",      to: "posts#check"
   post "/posts/rank",       to: "posts#rank"
 
+  # Phase 5: history
+  get  "/history",             to: "history#index"
+  get  "/history/stats",       to: "history#stats"
+  post "/history/:id/publish", to: "history#publish", constraints: { id: /\d+/ }
+
   # Local playground for the extension's content script (development only).
   if Rails.env.development?
     get "/dev/feed",                 to: "dev#feed"

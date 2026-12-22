@@ -28,5 +28,8 @@ call "generate post" POST /posts/generate \
 call "rank posts" POST /posts/rank \
   '{"posts":[{"text":"Carrot cake recipe"},{"text":"Hiring a Product Designer for our design system"}]}'
 call "expected error: empty post returns 422" POST /comments/suggest '{"post":{"text":""}}' 422
+call "history (newest first)" GET "/history?limit=3"
+call "history stats" GET /history/stats
+call "expected error: unknown history id returns 404" POST /history/999999999/publish '{"text":"hi"}' 404
 
 [ "$fail" = 0 ] && echo "All good." || { echo "Something failed."; exit 1; }

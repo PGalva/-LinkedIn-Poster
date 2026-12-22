@@ -2,10 +2,11 @@
 
 require_relative "boot"
 
-# Only the pieces of Rails we use: routing + controllers.
-# ActiveRecord comes in Phase 5, when we start storing history.
+# Only the pieces of Rails we use: routing + controllers, and (since Phase 5)
+# ActiveRecord to store history in a SQLite file.
 require "rails"
 require "action_controller/railtie"
+require "active_record/railtie"
 
 Bundler.require(*Rails.groups)
 

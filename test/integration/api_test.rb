@@ -85,4 +85,77 @@ class ApiTest < ActionDispatch::IntegrationTest
 
     assert_response 422
   end
+
+  # ---- Phase 5: history ----
+
+  test "a suggestion comes back with a history id" do
+    post "/comments/suggest", params: { post: { text: "We're hiring a UX Designer", author: "Ana", url: "https://linkedin.com/feed/update/9" } }, as: :json
+
+    id = response.parsed_body["id"]
+    assert_kind_of Integer, id
+    assert_equal "Ana", Suggestion.find(id).post_author
+  end
+
+  test "a generated post is recorded too" do
+    post "/posts/generate", params: { brief: { idea: "Why I moved to UX" } }, as: :json
+
+    entry = Suggestion.find(response.parsed_body["id"])
+    assert_equal "post", entry.kind
+    assert_equal "Why I moved to UX", entry.idea
+  end
+
+  test "I posted it: stores the edited text and how much was kept" do
+    post "/comments/suggest", params: { post: { text: "We're hiring a UX Designer", author: "Ana" } }, as: :json
+    id = response.parsed_body["id"]
+    suggested = response.parsed_body["text"]
+
+    post "/history/#{id}/publish", params: { text: suggested }, as: :json
+
+    assert_response :success
+    assert_equal "published", response.parsed_body["status"]
+    assert_in_delta 1.0, response.parsed_body["kept_ratio"]
+    assert response.parsed_body["published_at"].present?
+  end
+
+  test "publishing needs the text" do
+    post "/comments/suggest", params: { post: { text: "We're hiring a UX Designer" } }, as: :json
+
+    post "/history/#{response.parsed_body['id']}/publish", params: { text: " " }, as: :json
+    assert_response 422
+  end
+
+  test "publishing an unknown id is a 404" do
+    post "/history/999999/publish", params: { text: "hi" }, as: :json
+
+    assert_response 404
+  end
+
+  test "history lists newest first and filters by kind" do
+    post "/comments/suggest", params: { post: { text: "We're hiring a UX Designer" } }, as: :json
+    post "/posts/generate", params: { brief: { idea: "A lesson from my sprint" } }, as: :json
+
+    get "/history"
+    assert_response :success
+    assert_equal %w[post comment], response.parsed_body.map { _1["kind"] }
+
+    get "/history", params: { kind: "comment" }
+    assert_equal %w[comment], response.parsed_body.map { _1["kind"] }
+
+    get "/history", params: { kind: "tweet" }
+    assert_response 422
+  end
+
+  test "stats count suggestions and publications this week" do
+    post "/comments/suggest", params: { post: { text: "We're hiring a UX Designer" } }, as: :json
+    post "/history/#{response.parsed_body['id']}/publish", params: { text: "My own comment" }, as: :json
+    post "/posts/generate", params: { brief: { idea: "A lesson" } }, as: :json
+
+    get "/history/stats"
+
+    assert_response :success
+    body = response.parsed_body
+    assert_equal({ "suggested" => 1, "published" => 1 }, body["comments"])
+    assert_equal({ "suggested" => 1, "published" => 0 }, body["posts"])
+    assert_equal 7, body["daily"].size
+  end
 end

@@ -6,6 +6,7 @@
 vendor
 log
 tmp
+storage
 extension
 docs
 _to_delete

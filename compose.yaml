@@ -10,7 +10,8 @@ services:
     # Remove a stale pid file before starting. If the container was stopped abruptly
     # (e.g. Docker Desktop closed), /tmp/server.pid survives inside the container and Rails
     # refuses to boot: "A server is already running (pid: 1)". `exec` keeps Puma as pid 1.
-    command: sh -c "rm -f /tmp/server.pid && exec bin/rails server -b 0.0.0.0 -p 9292 -P /tmp/server.pid"
+    # db:prepare creates storage/development.sqlite3 the first time and runs new migrations.
+    command: sh -c "rm -f /tmp/server.pid && bin/rails db:prepare && exec bin/rails server -b 0.0.0.0 -p 9292 -P /tmp/server.pid"
     ports:
       - "9292:9292"          # your machine's port : the container's port
     env_file: .env           # LLM_PROVIDER, keys, OLLAMA_URL...
