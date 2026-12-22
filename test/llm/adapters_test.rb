@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../test_helper"
+require "socket"
 
 # TESTE DE CONTRATO: todo adapter novo precisa passar por aqui.
 # É isto que garante que "trocar de IA não quebra o sistema".
@@ -97,7 +98,32 @@ class OllamaAdapterTest < Minitest::Test
   def adapter(http:) = LLM::Adapters::Ollama.new(model: "llama-test", base_url: "http://localhost:11434", http:)
   def success_body = { message: { role: "assistant", content: "olá" } }
 
-  def test_disables_streaming
+  # Plays back an Ollama stream: one JSON per line, as the real /api/chat sends with stream: true.
+  class FakeStreamHttp
+    attr_reader :last
+
+    def initialize(lines, status: 200, body: "")
+      @lines = lines
+      @status = status
+      @body = body
+    end
+
+    def post_json_stream(url, headers:, body:)
+      @last = { url:, headers:, body: }
+      @lines.each { |line| yield JSON.generate(line) } if (200..299).cover?(@status)
+      LinkedinPoster::LLM::HttpTransport::RawResponse.new(status: @status, body: @body)
+    end
+  end
+
+  def stream_lines
+    [
+      { message: { content: "{\"comment\": " }, done: false },
+      { message: { content: "\"olá\"}" }, done: false },
+      { message: { content: "" }, done: true, prompt_eval_count: 812, eval_count: 40, eval_duration: 8_000_000_000 }
+    ]
+  end
+
+  def test_without_a_streaming_transport_asks_for_one_json_answer
     http = FakeHttp.new(body: success_body)
     adapter(http:).complete(sample_prompt)
 
@@ -110,6 +136,104 @@ class OllamaAdapterTest < Minitest::Test
     adapter(http:).complete(sample_prompt)
 
     assert_equal "json", http.last[:body][:format]
+  end
+
+  def test_streams_and_joins_the_pieces
+    http = FakeStreamHttp.new(stream_lines)
+    response = adapter(http:).complete(sample_prompt)
+
+    assert_equal true, http.last[:body][:stream]
+    assert_equal "{\"comment\": \"olá\"}", response.text
+    assert_equal({ "input_tokens" => 812, "output_tokens" => 40, "tokens_per_second" => 5.0 }, response.usage)
+  end
+
+  def test_streaming_can_be_turned_off
+    http = FakeStreamHttp.new(stream_lines)
+    def http.post_json(url, headers:, body:) # rubocop:disable Lint/UnusedMethodArgument
+      @last = { url:, body: }
+      LinkedinPoster::LLM::HttpTransport::RawResponse.new(status: 200, body: JSON.generate(message: { content: "oi" }))
+    end
+
+    response = LLM::Adapters::Ollama.new(model: "m", base_url: "http://x:1", http:, stream: false).complete(sample_prompt)
+
+    assert_equal "oi", response.text
+    assert_equal false, http.last[:body][:stream]
+  end
+
+  def test_error_in_the_middle_of_the_stream
+    http = FakeStreamHttp.new([{ message: { content: "Hel" }, done: false }, { error: "out of memory" }])
+
+    error = assert_raises(LLM::UnavailableError) { adapter(http:).complete(sample_prompt) }
+    assert_match(/out of memory/, error.message)
+  end
+
+  def test_model_not_downloaded_says_how_to_fix_it
+    http = FakeStreamHttp.new([], status: 404, body: '{"error":"model \"llama-test\" not found, try pulling it first"}')
+
+    error = assert_raises(LLM::ConfigurationError) { adapter(http:).complete(sample_prompt) }
+    assert_match(/ollama pull llama-test/, error.message)
+  end
+
+  def test_cpu_and_memory_options_only_when_set
+    http = FakeHttp.new(body: success_body)
+    adapter(http:).complete(sample_prompt)
+    refute http.last[:body][:options].key?(:num_thread)
+    refute http.last[:body][:options].key?(:num_ctx)
+
+    LLM::Adapters::Ollama.new(model: "m", base_url: "http://x:1", http:, num_thread: "3", num_ctx: "4096")
+                         .complete(sample_prompt)
+    assert_equal 3, http.last[:body][:options][:num_thread]
+    assert_equal 4096, http.last[:body][:options][:num_ctx]
+  end
+
+  def test_invalid_thread_count_is_a_configuration_error
+    assert_raises(LLM::ConfigurationError) do
+      LLM::Adapters::Ollama.new(model: "m", base_url: "http://x:1", http: FakeHttp.new, num_thread: "three")
+    end
+  end
+end
+
+# Real sockets, no internet: a tiny local server sends an answer in uneven chunks
+# to prove the transport only yields whole lines.
+class HttpTransportStreamTest < Minitest::Test
+  include TestSupport
+
+  def serve(*chunks, status: "200 OK")
+    server = TCPServer.new("127.0.0.1", 0)
+    thread = Thread.new do
+      client = server.accept
+      headers = client.gets("\r\n\r\n")                    # request line + headers
+      client.read(headers[/content-length: (\d+)/i, 1].to_i)  # read (and ignore) the body
+      client.write("HTTP/1.1 #{status}\r\nContent-Type: application/x-ndjson\r\nConnection: close\r\n\r\n")
+      chunks.each { |c| client.write(c); client.flush; sleep 0.01 }
+      client.close
+    end
+    yield "http://127.0.0.1:#{server.addr[1]}/api/chat"
+  ensure
+    thread&.join(2)
+    server&.close
+  end
+
+  def test_yields_complete_lines_across_chunks
+    lines = []
+    serve(%({"a":1}\n{"b"), %(:2}\n), %({"c":"é"})) do |url|
+      raw = LLM::HttpTransport.new(read_timeout: 2).post_json_stream(url, headers: {}, body: {}) { |l| lines << l }
+      assert_equal 200, raw.status
+    end
+
+    assert_equal [%({"a":1}), %({"b":2}), %({"c":"é"})], lines
+  end
+
+  def test_error_status_returns_body_without_yielding
+    lines = []
+    raw = nil
+    serve(%({"error":"model not found"}), status: "404 Not Found") do |url|
+      raw = LLM::HttpTransport.new(read_timeout: 2).post_json_stream(url, headers: {}, body: {}) { |l| lines << l }
+    end
+
+    assert_empty lines
+    assert_equal 404, raw.status
+    assert_match(/not found/, raw.body)
   end
 end
 
@@ -139,6 +263,20 @@ class HttpTransportTimeoutTest < Minitest::Test
       transport.post_json("http://ollama:11434/api/chat", headers: {}, body: {})
     end
     assert_match(/longer than 7s/, error.message)
+    assert_match(/OLLAMA_TIMEOUT/, error.message)
+  ensure
+    Net::HTTP.stub_any_instance_request_raise = nil
+  end
+
+  # When streaming, the timeout is about silence, and the message says so.
+  def test_stream_timeout_means_no_new_text
+    transport = LLM::HttpTransport.new(read_timeout: 9)
+    Net::HTTP.stub_any_instance_request_raise = Net::ReadTimeout
+
+    error = assert_raises(LLM::UnavailableError) do
+      transport.post_json_stream("http://ollama:11434/api/chat", headers: {}, body: {}) { nil }
+    end
+    assert_match(/9s without sending any text/, error.message)
     assert_match(/OLLAMA_TIMEOUT/, error.message)
   ensure
     Net::HTTP.stub_any_instance_request_raise = nil

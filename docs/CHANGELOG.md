@@ -3,6 +3,24 @@
 Where the code changed, and why — one section per step, newest first.
 Paths are relative to the repository root. See [ROADMAP](ROADMAP.md) for what comes next.
 
+## 0.9.2 — Local AI that works on a slow laptop: streaming + tuning
+
+**Why:** on a 2-core 2011 CPU (no AVX2) a post took longer than `OLLAMA_TIMEOUT` (300s) and failed,
+even though the model was still writing; meanwhile Ollama took every core and the machine froze.
+The timeout measured the *whole* answer, so a slow-but-working model looked broken.
+
+| Area | File | Change |
+| --- | --- | --- |
+| LLM | `lib/linkedin_poster/llm/http_transport.rb` | New `post_json_stream`: yields one JSON line at a time as the AI writes (handles lines split across chunks); `read_timeout` now means the longest **silence**, with its own error message |
+| LLM | `lib/linkedin_poster/llm/adapters/ollama.rb` | Streams by default (`OLLAMA_STREAM=false` to turn off); mid-stream `{"error"}` → `UnavailableError`; usage with tokens/s; missing model → `ConfigurationError` "run `ollama pull <model>`"; optional `OLLAMA_NUM_THREAD` and `OLLAMA_NUM_CTX`; default model `llama3.2` (was `llama3.1`, out of step with `.env`) |
+| Infra | `compose.yaml` | Ollama service: `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1` — one request and one model in RAM |
+| Config | `.env.example` | Documents the tuning variables and the faster `llama3.2:1b` |
+| Extension | `extension/popup.js` | A job is reported as interrupted after 15 min (was 6): streamed answers on CPU can be long but are alive |
+| Tests | `test/llm/adapters_test.rb` | Streaming join + usage, stream off, mid-stream error, model not found, CPU/RAM options, invalid thread count, silence timeout, and a real local socket proving partial chunks become whole lines |
+
+Lesson: a timeout should measure what you actually fear. "The model is stuck" is silence, not
+duration — the same reason every hosted AI API streams.
+
 ## 0.9.1 — Post Creator survives closing the popup
 
 **Why:** Chrome destroys an extension popup as soon as it loses focus. Switching tabs while the AI
