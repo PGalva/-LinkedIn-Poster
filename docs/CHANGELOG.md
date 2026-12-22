@@ -3,6 +3,32 @@
 Where the code changed, and why — one section per step, newest first.
 Paths are relative to the repository root. See [ROADMAP](ROADMAP.md) for what comes next.
 
+## 0.10.0 — Phase 5 (slice 1): history of suggestions and publications
+
+**Why:** the north star is being seen by people who can hire you, but nothing was remembered: no way
+to know which suggestions you used, how much you rewrote them, or what you published this week.
+Calibrating the badges (4b, 4c) and Phases 6–7 all need stored data. Decision in
+[ADR-0004](adr/0004-history-in-sqlite-behind-a-port.md).
+
+| Area | File | Change |
+| --- | --- | --- |
+| Domain | `lib/linkedin_poster/domain/history_entry.rb` | `HistoryEntry`: kind (comment/post), status (suggested/published), suggested vs published text, `kept_ratio`, post snapshot or idea, dates |
+| Core | `lib/linkedin_poster/history/memory.rb` | The **history port** (contract documented here) and an in-memory store |
+| Text rules | `lib/linkedin_poster/text/kept_ratio.rb` | Share of the AI's words still in what you posted (order-insensitive) |
+| Services | `services/record_suggestion.rb`, `publish_suggestion.rb`, `history_stats.rb` | Record every suggestion (never fails the request), "I posted it", weekly counts / publish rate / avg kept / angles / daily |
+| Storage | `config/database.yml`, `db/migrate/…_create_suggestions.rb`, `db/schema.rb`, `app/models/suggestion.rb` | SQLite in `storage/`; `suggestions` table with indexes on date and kind+status |
+| Storage | `app/repositories/active_record_history.rb` | The port backed by ActiveRecord; maps rows ↔ `HistoryEntry`, AR errors → `History::Error` |
+| HTTP | `comments_controller.rb`, `posts_controller.rb` | Responses include the history `id` (null if saving failed) |
+| HTTP | `history_controller.rb`, `config/routes.rb`, `application_controller.rb` | `GET /history`, `GET /history/stats`, `POST /history/:id/publish`; unknown id → 404 |
+| Infra | `config/application.rb`, `Gemfile`, `compose.yaml`, `.gitignore`, `.dockerignore`, `storage/.keep` | ActiveRecord + `sqlite3` gem; `db:prepare` on start; database files kept out of git and the image |
+| Extension | `content.js`, `background.js`, `dev/feed.html` | "I posted it" in the comment panel sends your edited text; GET support in `callApi` |
+| Extension | `popup.js`, `popup.html`, `popup.css`, `manifest.json` | "I posted it" for posts (survives reopening the popup); "This week: …" line; version 0.5.0 |
+| Tests | `test/history/*`, `test/integration/active_record_history_test.rb`, `test/integration/api_test.rb` | One contract for both stores; kept ratio; recording, publishing, stats; API flow end to end |
+| Tooling | `bin/smoke` | History list, stats and 404 |
+
+Lesson: storage is just another port. The services don't know there is a database, so they test in
+milliseconds, and the SQLite store proves itself against the same contract as the in-memory one.
+
 ## 0.9.2 — Local AI that works on a slow laptop: streaming + tuning
 
 **Why:** on a 2-core 2011 CPU (no AVX2) a post took longer than `OLLAMA_TIMEOUT` (300s) and failed,

@@ -4,7 +4,8 @@ Everything runs locally with Docker and a local AI (Ollama). The extension works
 (new markup, Oct 2026): it suggests comments, badges the posts worth engaging with and knows who wrote
 them (recruiter, hiring manager, field reference, peer). The Post Creator starts from your own idea.
 Engagement signals (4b) are in: badges favour posts where a comment will be seen, and suggestions avoid
-repeating visible comments. Next: history (5).
+repeating visible comments. History (5) has started: every suggestion is stored and "I posted it"
+records what you published. Next: re-capture engagement on your own comments and a dashboard.
 
 Each phase is a **vertical slice**: it delivers something that works end to end before the next one starts.
 
@@ -18,7 +19,7 @@ Each phase is a **vertical slice**: it delivers something that works end to end 
 | 4 | Job-focused feed ranking | Done: badges in the feed (v0.7) |
 | 4b | Engagement signals: momentum + "already said" comments | Done (v0.9) — calibrate |
 | 4c | Audience targeting: who wrote it (recruiter, hiring manager, peer), locations, target companies | Done (v0.7) — calibrate with real use |
-| 5 | History (ActiveRecord + SQLite) and metrics | Not started |
+| 5 | History (ActiveRecord + SQLite) and metrics | In progress: storage, "I posted it", weekly stats (v0.10) |
 | 6 | Market insights: skill demand from job posts + profile audit | Proposed (needs Phase 5 storage) |
 | 7 | Insight-driven post ideas | Proposed (needs Phase 6) |
 
@@ -159,10 +160,19 @@ Headline reading has no stable HTML hook, so it relies on the order of the lines
 
 Done when: you can see what was suggested, what you published and what got engagement.
 
-- [ ] Add ActiveRecord + SQLite; suggestions and publications tables
-- [ ] "I published this" action in the extension
+- [x] Add ActiveRecord + SQLite behind a history port ([ADR-0004](adr/0004-history-in-sqlite-behind-a-port.md));
+      one `suggestions` table (kind = comment | post) instead of two
+- [x] Every suggestion is recorded with the post it answers (or the idea behind a post)
+- [x] "I posted it" in the comment panel and the popup; stores your edited text and `kept_ratio`
+- [x] `GET /history`, `GET /history/stats` (per kind, publish rate, avg kept, angles, daily) and a
+      "This week" line in the popup
+- [ ] Run it for a week and look at `kept_ratio`: low = the prompt needs work
 - [ ] Re-capture likes/replies on your own comments later; compare angles (insight, question, experience)
-- [ ] Simple dashboard: comments per week, replies received, job posts engaged with
+- [ ] Store the ranking context (author type, job opening, score) with each comment, to see which
+      badges led to comments you actually posted
+- [ ] Simple dashboard page: comments per week, replies received, job posts engaged with
+
+Lesson: storage is a port too. Services get a store and never see ActiveRecord.
 
 ### Phase 6 — Market insights and profile audit (proposed)
 
@@ -226,6 +236,7 @@ Three of the four test levels work fully offline; only the last one needs intern
 | --- | --- | --- |
 | Isolate the AI ([ADR-0001](adr/0001-ruby-core-with-ports-and-adapters.md)) | Ports & adapters; switch via `LLM_PROVIDER` | Swap Claude for another AI without touching services |
 | HTTP framework ([ADR-0002](adr/0002-rails-as-the-http-layer.md)) | Rails 8, API only | Familiar, and ActiveRecord is ready for Phase 5 |
+| History storage ([ADR-0004](adr/0004-history-in-sqlite-behind-a-port.md)) | SQLite file behind a history port | No server to run on a small laptop; core tests stay database-free |
 | Who captures the post | The extension, from the open page | LinkedIn requires login; the server can't read the URL |
 | Publishing | Suggest only; the user reviews and publishes | Full automation violates LinkedIn's Terms and risks the account |
 | What "best posts" means | Posts about the jobs you want, hiring posts first | The goal is applying, not general engagement |

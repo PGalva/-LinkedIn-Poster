@@ -135,12 +135,18 @@ If the button doesn't show up, LinkedIn probably changed its HTML: open the feed
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
 | GET | `/health` | — | `{ ok, provider }` |
-| POST | `/comments/suggest` | `{ post: { text, author?, author_headline?, url?, reactions?, comments?, age_hours?, top_comments[]? } }` | `{ text, angle, provider }` |
-| POST | `/posts/generate` | `{ brief: { idea?, goal?, topics[]?, audience?, tone? } }` (idea or goal) | `{ body, hashtags[], hooks[], checks[], full_text, provider }` |
+| POST | `/comments/suggest` | `{ post: { text, author?, author_headline?, url?, reactions?, comments?, age_hours?, top_comments[]? } }` | `{ id, text, angle, provider }` |
+| POST | `/posts/generate` | `{ brief: { idea?, goal?, topics[]?, audience?, tone? } }` (idea or goal) | `{ id, body, hashtags[], hooks[], checks[], full_text, provider }` |
 | POST | `/posts/check` | `{ body, hashtags[] }` | `[{ id, label, passed, tip }]` — engagement checklist, no AI |
 | POST | `/posts/rank` | `{ posts: [{ text, author?, author_headline?, reactions?, comments?, age_hours? }], limit? }` | `[{ post, score, job_opening, matched_targets, matched_keywords, author_type, author_label, matched_locations, matched_companies, momentum, momentum_label, reason }]` |
+| GET | `/history?kind=&limit=` | — | `[{ id, kind, status, suggested_text, published_text, kept_ratio, post_author, idea, created_at, published_at, … }]` newest first |
+| GET | `/history/stats?days=7` | — | `{ comments: { suggested, published }, posts: {…}, publish_rate, avg_kept, angles[], daily[] }` |
+| POST | `/history/:id/publish` | `{ text }` — what you actually posted | the updated history entry |
 
-Errors: `422` invalid input · `429` AI rate limit · `502` AI provider error.
+`id` in suggestion responses is the history entry (null if it couldn't be saved). History lives in
+`storage/development.sqlite3`, created on start by `bin/rails db:prepare` ([ADR-0004](docs/adr/0004-history-in-sqlite-behind-a-port.md)).
+
+Errors: `404` unknown history id · `422` invalid input · `429` AI rate limit · `502` AI provider error.
 
 ## Project layout
 
@@ -150,8 +156,13 @@ lib/linkedin_poster/       The core — plain Ruby, framework-free
   llm/                     The LLM port and its adapters — the only code that knows AI providers
   text/                    Pure functions: keywords, hashtags, language, engagement checklist, JSON parsing
   prompts/                 Builders that turn domain objects into a provider-neutral Prompt
-  services/                Use cases: SuggestComment, GeneratePost, RankPosts
+  history/                 The history port + an in-memory store (tests)
+  services/                Use cases: SuggestComment, GeneratePost, RankPosts, Record/PublishSuggestion, HistoryStats
 app/controllers/           Thin Rails controllers
+app/models/                ActiveRecord rows (only the history repository uses them)
+app/repositories/          ActiveRecordHistory — the history port backed by SQLite
+db/                        Migrations and schema.rb
+storage/                   SQLite files (ignored by git)
 config/initializers/       linkedin_poster.rb — the composition root that picks the AI and profile
 extension/                 Chrome MV3: background.js (API), content.js (feed), popup.* (Post Creator)
 test/                      Minitest — core unit tests + Rails integration tests (Fake adapter)
@@ -169,4 +180,4 @@ bin/prompt-lab             Prompt evaluation against the configured AI (cases in
 
 ## Tech stack
 
-Ruby 3.3 · Rails 8 (API only) · Puma · Minitest · Docker · Chrome Extension (Manifest V3)
+Ruby 3.3 · Rails 8 (API only) · ActiveRecord + SQLite · Puma · Minitest · Docker · Chrome Extension (Manifest V3)
