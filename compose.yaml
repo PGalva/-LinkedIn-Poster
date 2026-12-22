@@ -28,6 +28,11 @@ services:
     profiles: ["ollama"]
     ports:
       - "11434:11434"
+    environment:
+      # Tuned for a laptop: one request at a time and one model in memory. More of either
+      # multiplies the RAM Ollama reserves, which is what made the whole machine freeze.
+      OLLAMA_NUM_PARALLEL: 1
+      OLLAMA_MAX_LOADED_MODELS: 1
     volumes:
       - ollama-models:/root/.ollama   # downloaded models survive container restarts
 

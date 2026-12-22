@@ -20,7 +20,7 @@ const FIELDS = ["idea", "goal", "topics", "audience", "tone"];
 // - generation runs in background.js (a "job" in chrome.storage), not here;
 // - the last draft is saved on every edit.
 const JOB_KEY = "postJob";
-const STALE_AFTER_MS = 6 * 60 * 1000; // a job "running" longer than this was interrupted
+const STALE_AFTER_MS = 15 * 60 * 1000; // a job "running" longer than this was interrupted (streamed answers on a slow CPU can take 10 min)
 
 chrome.storage.local.get(["lastBrief", "lastDraft", JOB_KEY]).then(({ lastBrief, lastDraft, [JOB_KEY]: job }) => {
   FIELDS.forEach((name) => {
