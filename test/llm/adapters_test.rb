@@ -95,7 +95,11 @@ class OllamaAdapterTest < Minitest::Test
   include TestSupport
   include LLMContract
 
-  def adapter(http:) = LLM::Adapters::Ollama.new(model: "llama-test", base_url: "http://localhost:11434", http:)
+  # Explicit values: the test must not depend on the OLLAMA_* variables in .env.
+  def adapter(http:)
+    LLM::Adapters::Ollama.new(model: "llama-test", base_url: "http://localhost:11434", http:,
+                              stream: true, num_thread: nil, num_ctx: nil)
+  end
   def success_body = { message: { role: "assistant", content: "olá" } }
 
   # Plays back an Ollama stream: one JSON per line, as the real /api/chat sends with stream: true.
