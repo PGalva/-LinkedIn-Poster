@@ -12,20 +12,20 @@
 
 ActiveRecord::Schema[8.1].define(version: 2026_12_22_120000) do
   create_table "suggestions", force: :cascade do |t|
-    t.string "angle"
-    t.datetime "created_at", null: false
-    t.text "idea"
-    t.float "kept_ratio"
     t.string "kind", null: false
+    t.string "status", default: "suggested", null: false
+    t.text "suggested_text", null: false
+    t.string "angle"
+    t.string "provider"
+    t.string "post_url"
     t.string "post_author"
     t.string "post_author_headline"
     t.text "post_excerpt"
-    t.string "post_url"
-    t.string "provider"
-    t.datetime "published_at"
+    t.text "idea"
     t.text "published_text"
-    t.string "status", default: "suggested", null: false
-    t.text "suggested_text", null: false
+    t.float "kept_ratio"
+    t.datetime "published_at"
+    t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["created_at"], name: "index_suggestions_on_created_at"
     t.index ["kind", "status"], name: "index_suggestions_on_kind_and_status"
